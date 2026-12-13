@@ -3,12 +3,12 @@ import path from "node:path";
 import { createClient } from "./supabase/server";
 
 /**
- * Every image and video the website uses, arranged as folders for the
+ * Every image, video and PDF the website uses, arranged as folders for the
  * dashboard file explorer. Reads the tables directly (not the public getters)
  * so static fallback content never shows up as if it were stored data.
  */
 
-export type MediaKind = "image" | "video";
+export type MediaKind = "image" | "video" | "pdf";
 
 export interface MediaFile {
   id: string;
@@ -32,6 +32,7 @@ type Row = Record<string, unknown>;
 
 const IMAGE_EXT = /\.(jpe?g|png|webp|gif|avif|svg|bmp|heic|tiff?)$/i;
 const VIDEO_EXT = /\.(mp4|webm|mov|m4v|ogg|ogv|mkv|avi)$/i;
+const PDF_EXT = /\.pdf$/i;
 const PAGE_SIZE = 1000;
 
 function text(value: unknown): string {
@@ -47,6 +48,7 @@ function detectKind(url: string, hint?: MediaKind): MediaKind | null {
   const clean = urlPath(url);
   if (IMAGE_EXT.test(clean)) return "image";
   if (VIDEO_EXT.test(clean)) return "video";
+  if (PDF_EXT.test(clean)) return "pdf";
   if (/\.[a-z0-9]{2,5}$/i.test(clean.split("/").pop() ?? "")) return null;
   return hint ?? null;
 }
@@ -70,7 +72,8 @@ function fileNameFor(label: string, url: string, kind: MediaKind): string {
   const ext =
     last.match(IMAGE_EXT)?.[0] ??
     last.match(VIDEO_EXT)?.[0] ??
-    (kind === "video" ? ".mp4" : ".jpg");
+    last.match(PDF_EXT)?.[0] ??
+    { image: ".jpg", video: ".mp4", pdf: ".pdf" }[kind];
 
   // Uploaded keys look like "<timestamp>-original-name.ext".
   const stem = label || last.replace(/\.[^.]+$/, "").replace(/^\d{10,}-/, "");
@@ -129,6 +132,7 @@ export async function getMediaLibrary(): Promise<MediaLibrary> {
     showcaseImages,
     showcaseVideos,
     certificates,
+    cvDocuments,
     aboutCards,
     clo3dFolders,
     clo3dVideos,
@@ -147,6 +151,7 @@ export async function getMediaLibrary(): Promise<MediaLibrary> {
     rows("showcase_images", "sort_order"),
     rows("showcase_videos", "sort_order"),
     rows("certificates", "sort_order"),
+    rows("cv_documents", "sort_order"),
     rows("about_cards", "sort_order"),
     rows("clo3d_folders"),
     rows("clo3d_videos"),
@@ -204,6 +209,7 @@ export async function getMediaLibrary(): Promise<MediaLibrary> {
   }
   for (const p of projects) {
     add(projectFolder(p), "Cover", p.cover, "image", p.created_at);
+    add(projectFolder(p), text(p.title), p.pdf_url, "pdf", p.created_at);
   }
   for (const image of projectImages) {
     const project = projectById.get(String(image.project_id));
@@ -230,9 +236,12 @@ export async function getMediaLibrary(): Promise<MediaLibrary> {
     add(["Showcase", "Videos"], text(s.label), s.video_url, "video", s.created_at);
   }
 
-  // Certificates and About cards
+  // Certificates, CVs and About cards
   for (const c of certificates) {
     add(["Certificates"], text(c.title), c.file_url, "image", c.created_at);
+  }
+  for (const c of cvDocuments) {
+    add(["CV"], text(c.title), c.file_url, "pdf", c.created_at);
   }
   for (const a of aboutCards) {
     add(["About Cards"], text(a.title), a.cover, "image", a.created_at);
@@ -264,7 +273,7 @@ export async function getMediaLibrary(): Promise<MediaLibrary> {
   // Profile: one JSON document with media links at any depth.
   function scan(value: unknown, label: string, date: unknown) {
     if (typeof value === "string") {
-      if (IMAGE_EXT.test(urlPath(value)) || VIDEO_EXT.test(urlPath(value))) {
+      if ([IMAGE_EXT, VIDEO_EXT, PDF_EXT].some((ext) => ext.test(urlPath(value)))) {
         add(["Profile"], "", value, "image", date);
       } else if (label === "avatar") {
         add(["Profile"], "Avatar", value, "image", date);

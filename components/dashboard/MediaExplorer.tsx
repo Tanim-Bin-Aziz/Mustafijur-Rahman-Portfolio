@@ -9,6 +9,8 @@ import {
   ChevronDown,
   ChevronRight,
   Download,
+  ExternalLink,
+  FileText,
   Film,
   Folder,
   HardDrive,
@@ -19,9 +21,11 @@ import {
   Search,
   X,
 } from "lucide-react";
-import type { MediaFile } from "@/lib/media-library";
+import type { MediaFile, MediaKind } from "@/lib/media-library";
 
 const ROOT = "Media";
+const KIND_LABEL: Record<MediaKind, string> = { image: "Image", video: "Video", pdf: "PDF" };
+const KIND_ICON = { image: ImageIcon, video: Film, pdf: FileText };
 
 interface FolderNode {
   name: string;
@@ -118,6 +122,14 @@ function Thumbnail({ file, size }: { file: MediaFile; size: string }) {
     );
   }
 
+  if (file.kind === "pdf") {
+    return (
+      <span className="flex h-full w-full items-center justify-center">
+        <FileText size={size === "32px" ? 18 : 52} strokeWidth={1.2} className="text-red-400" />
+      </span>
+    );
+  }
+
   return canOptimize(file.url) ? (
     <Image src={file.url} alt="" fill sizes={size} className="object-cover" />
   ) : (
@@ -202,7 +214,7 @@ export default function MediaExplorer({ files }: { files: MediaFile[] }) {
   const [query, setQuery] = useState("");
   const [view, setView] = useState<"grid" | "list">("grid");
   const [sort, setSort] = useState<SortKey>("name");
-  const [filter, setFilter] = useState<"all" | "image" | "video">("all");
+  const [filter, setFilter] = useState<"all" | MediaKind>("all");
   const [preview, setPreview] = useState<MediaFile | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -221,6 +233,7 @@ export default function MediaExplorer({ files }: { files: MediaFile[] }) {
       return a.name.localeCompare(b.name, undefined, { numeric: true });
     });
 
+  const PreviewIcon = preview ? KIND_ICON[preview.kind] : ImageIcon;
   const chosen = visible.filter((file) => selected.has(file.id));
   // "Download folder" includes subfolders; while searching, only the matches.
   const inFolder = search
@@ -369,9 +382,10 @@ export default function MediaExplorer({ files }: { files: MediaFile[] }) {
 
         <div className="ml-auto flex items-center gap-2">
           <select value={filter} onChange={(e) => { setFilter(e.target.value as typeof filter); clearSelection(); }} className={control} aria-label="File type">
-            <option value="all">Images and videos</option>
+            <option value="all">All files</option>
             <option value="image">Images only</option>
             <option value="video">Videos only</option>
+            <option value="pdf">PDFs only</option>
           </select>
           <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className={control} aria-label="Sort by">
             <option value="name">Sort: Name</option>
@@ -494,7 +508,7 @@ export default function MediaExplorer({ files }: { files: MediaFile[] }) {
                       </span>
                     </td>
                     <td className="hidden px-2 text-cream/45 sm:table-cell">{file.date.slice(0, 10) || "—"}</td>
-                    <td className="hidden px-2 text-cream/45 sm:table-cell">{file.kind === "video" ? "Video" : "Image"}</td>
+                    <td className="hidden px-2 text-cream/45 sm:table-cell">{KIND_LABEL[file.kind]}</td>
                     <td className="px-2">
                       <button
                         type="button"
@@ -534,7 +548,7 @@ export default function MediaExplorer({ files }: { files: MediaFile[] }) {
           onClick={() => setPreview(null)}
         >
           <div className="flex items-center gap-3" onClick={(event) => event.stopPropagation()}>
-            {preview.kind === "video" ? <Film size={16} /> : <ImageIcon size={16} />}
+            <PreviewIcon size={16} />
             <p className="min-w-0 flex-1 truncate text-sm text-cream">{preview.name}</p>
             <button type="button" className={actionButton} onClick={() => download([preview])}>
               <Download size={13} />
@@ -545,7 +559,21 @@ export default function MediaExplorer({ files }: { files: MediaFile[] }) {
             </button>
           </div>
           <div className="flex min-h-0 flex-1 items-center justify-center pt-4">
-            {preview.kind === "video" ? (
+            {preview.kind === "pdf" ? (
+              // Opened in a tab: X-Frame-Options blocks framing the site's own PDFs.
+              <a
+                href={preview.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(event) => event.stopPropagation()}
+                className="flex flex-col items-center gap-3 rounded-xl border border-cream/15 bg-card px-10 py-8 text-sm text-cream hover:border-[#8DB355]/60"
+              >
+                <FileText size={72} strokeWidth={1} className="text-red-400" />
+                <span className="inline-flex items-center gap-1.5">
+                  Open PDF <ExternalLink size={14} />
+                </span>
+              </a>
+            ) : preview.kind === "video" ? (
               <video key={preview.id} src={preview.url} controls autoPlay className="max-h-full max-w-full" onClick={(event) => event.stopPropagation()} />
             ) : (
               // eslint-disable-next-line @next/next/no-img-element -- show the untouched original
