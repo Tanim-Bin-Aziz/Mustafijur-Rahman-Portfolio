@@ -54,6 +54,12 @@ const nextConfig: NextConfig = {
     ];
   },
 
+  // The dashboard file explorer lists public/ at request time; without this
+  // those files are not part of the serverless function on Vercel.
+  outputFileTracingIncludes: {
+    "/dashboard": ["./public/{images,video,files}/**/*", "./public/*.webp"],
+  },
+
   reactStrictMode: true,
   compress: true,
   experimental: {

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   Award,
   FolderKanban,
+  FolderOpen,
   IdCard,
   Images,
   Image as ImageIcon,
@@ -14,6 +15,7 @@ import {
 } from "lucide-react";
 
 const navItems = [
+  { name: "Media Explorer", href: "/dashboard", icon: FolderOpen },
   { name: "Project Management", href: "/dashboard/projects", icon: FolderKanban },
   { name: "Reviews & Likes", href: "/dashboard/reviews", icon: MessageSquareHeart },
   { name: "Picture Management", href: "/dashboard/pictures", icon: ImageIcon },
@@ -31,8 +33,10 @@ export default function Sidebar() {
     <aside className="fixed left-0 top-20 z-40 hidden h-[calc(100vh-5rem)] w-64 shrink-0 flex-col border-r border-cream/10 bg-[#0d0d0cf2] backdrop-blur-2xl md:flex">
       <nav className="flex-1 space-y-1 px-3 py-6">
         {navItems.map(({ name, href, icon: Icon }) => {
+          // "/dashboard" prefixes every other page, so it only matches exactly.
           const isActive =
-            pathname === href || pathname.startsWith(`${href}/`);
+            pathname === href ||
+            (href !== "/dashboard" && pathname.startsWith(`${href}/`));
 
           return (
             <Link
